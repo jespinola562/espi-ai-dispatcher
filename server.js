@@ -222,7 +222,6 @@ app.get('/api/calllist/:id', requireUser, (req, res) => {
   const d = db();
   const s = getShipment(req.params.id);
   if (!s) return res.status(404).json({ error: 'Load not found' });
-  if (!d.carriers.records.length) return res.status(409).json({ error: 'No carrier data loaded yet. Load carriers on the Data page.' });
   const camp = d.campaigns[s.shipmentId] || null;
   const guards = loadGuards(s, d.settings, { targetRate: camp?.targetRate });
   const { callable, skipped } = campaign.callList(s);
