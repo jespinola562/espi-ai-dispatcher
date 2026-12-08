@@ -1,0 +1,246 @@
+{
+  "name": "ESPI AI Dispatcher \u2013 Sunnybrook Sync",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 1
+            }
+          ]
+        }
+      },
+      "id": "1bec4dbc-da1a-4842-abb1-acd5d4ec72ce",
+      "name": "Every hour",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://espifreightcorp.sunnybrooktms.com/public-api/carrier",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "pageSize",
+              "value": "100"
+            }
+          ]
+        },
+        "options": {
+          "pagination": {
+            "pagination": {
+              "parameters": {
+                "parameters": [
+                  {
+                    "type": "qs",
+                    "name": "page",
+                    "value": "={{ $pageCount + 1 }}"
+                  }
+                ]
+              },
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ !(($response.body && $response.body.data) || []).length }}",
+              "limitPagesFetched": true,
+              "maxRequests": 100,
+              "requestInterval": 250
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "id": "226fcffb-8eca-4a21-93ce-9189de8607e1",
+      "name": "Get all carriers (paginated)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://YOUR-AI-DISPATCHER.onrender.com/api/ingest/carriers",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-source",
+              "value": "n8n"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($input.all().map(i => i.json)) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "cac5f0a7-ca7e-42e2-af3c-d3d18ed869e0",
+      "name": "Push carriers to AI Dispatcher",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        0
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://espifreightcorp.sunnybrooktms.com/public-api/REPLACE-WITH-SHIPMENT-HISTORY-PATH",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "pageSize",
+              "value": "100"
+            }
+          ]
+        },
+        "options": {
+          "pagination": {
+            "pagination": {
+              "parameters": {
+                "parameters": [
+                  {
+                    "type": "qs",
+                    "name": "page",
+                    "value": "={{ $pageCount + 1 }}"
+                  }
+                ]
+              },
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ !(($response.body && $response.body.data) || []).length }}",
+              "limitPagesFetched": true,
+              "maxRequests": 100,
+              "requestInterval": 250
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "id": "dab944bb-75e9-42d0-abc3-33a5a162bcb3",
+      "name": "Get all shipments (paginated)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://YOUR-AI-DISPATCHER.onrender.com/api/ingest/shipments",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-source",
+              "value": "n8n"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($input.all().map(i => i.json)) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "92ce8fbb-799b-4e3b-ade2-187316f21dd0",
+      "name": "Push shipments to AI Dispatcher",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        0
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "width": 760,
+        "height": 240,
+        "content": "## ESPI AI Dispatcher sync\n1. Both **Get** nodes: pick your existing Sunnybrook Bearer credential (Header Auth).\n2. **Get all shipments**: paste the shipment-history path from *My Sub-Workflow 1*'s HTTP Request node. Copy any filters it uses too.\n3. Both **Push** nodes: create a Header Auth credential named `AI Dispatcher ingest key` with Name `x-ingest-key` and Value = the app's INGEST_KEY. Replace YOUR-AI-DISPATCHER in the URL.\n4. If Sunnybrook pages start at 0, change page to `{{ $pageCount }}`.\nNo Code nodes, no sub-workflows: all matching happens in the app."
+      },
+      "id": "6b9daebe-2d7f-4d66-8d74-1e70388529d9",
+      "name": "Setup notes",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        200,
+        -300
+      ]
+    }
+  ],
+  "connections": {
+    "Every hour": {
+      "main": [
+        [
+          {
+            "node": "Get all carriers (paginated)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get all carriers (paginated)": {
+      "main": [
+        [
+          {
+            "node": "Push carriers to AI Dispatcher",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Push carriers to AI Dispatcher": {
+      "main": [
+        [
+          {
+            "node": "Get all shipments (paginated)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get all shipments (paginated)": {
+      "main": [
+        [
+          {
+            "node": "Push shipments to AI Dispatcher",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false
+}

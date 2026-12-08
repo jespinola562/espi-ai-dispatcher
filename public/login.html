@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sign in · ESPI AI Dispatcher</title><link rel="stylesheet" href="/styles.css">
+<style>body{display:grid;place-items:center;min-height:100vh}.box{width:340px}</style></head>
+<body>
+<form class="card box" method="post" action="/login">
+  <h1>ESPI AI Dispatcher</h1>
+  <div class="sub">AI carrier calling</div>
+  <div id="err" class="banner bad" hidden>Wrong password, or name missing.</div>
+  <label>Your name (for the activity log)<input name="name" required autocomplete="name"></label>
+  <label>Team password<input name="password" type="password" required autocomplete="current-password"></label>
+  <button class="primary" style="width:100%;justify-content:center">Sign in</button>
+</form>
+<script>if (location.search.includes('e=1')) document.getElementById('err').hidden = false;</script>
+</body></html>

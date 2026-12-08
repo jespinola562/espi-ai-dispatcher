@@ -1,0 +1,53 @@
+services:
+  - type: web
+    name: espi-ai-dispatcher
+    runtime: node
+    plan: starter            # paid plan needed for the persistent disk (call history lives here)
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /healthz
+    disk:
+      name: dispatcher-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATA_DIR
+        value: /var/data
+      - key: APP_PASSWORD
+        sync: false
+      - key: INGEST_KEY
+        generateValue: true       # paste into the n8n "x-ingest-key" Header Auth credential
+      - key: SESSION_SECRET
+        generateValue: true
+      # ---- Vapi (AI calling) ----
+      - key: VAPI_API_KEY
+        sync: false               # Vapi dashboard > API Keys > PRIVATE key
+      - key: VAPI_PHONE_NUMBER_ID
+        sync: false               # Vapi dashboard > Phone Numbers > the number's ID (Twilio-imported number recommended)
+      - key: VAPI_WEBHOOK_SECRET
+        generateValue: true
+      - key: TRANSFER_NUMBER
+        sync: false               # your cell or RingCentral number, e.g. +13105551234
+      - key: TRANSFER_NAME
+        value: Jorge
+      - key: CALLBACK_NUMBER
+        sync: false               # number the AI leaves in voicemails (defaults to TRANSFER_NUMBER)
+      - key: VAPI_MODEL_PROVIDER
+        value: openai
+      - key: VAPI_MODEL
+        value: gpt-4.1-mini
+      - key: VAPI_VOICE_PROVIDER
+        value: vapi
+      - key: VAPI_VOICE_ID
+        value: Elliot
+      - key: NOTIFY_WEBHOOK_URL
+        sync: false               # optional: n8n webhook that texts you when a carrier is interested
+      # ---- optional direct Sunnybrook pull ----
+      - key: SUNNYBROOK_BASE_URL
+        value: https://espifreightcorp.sunnybrooktms.com
+      - key: SUNNYBROOK_TOKEN
+        sync: false
+      - key: SUNNYBROOK_SHIPMENTS_PATH
+        sync: false

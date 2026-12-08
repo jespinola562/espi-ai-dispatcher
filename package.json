@@ -1,0 +1,19 @@
+{
+  "name": "espi-ai-dispatcher",
+  "version": "1.0.0",
+  "description": "ESPI Freight AI dispatcher: calls carriers with ESPI load history and transfers interested ones",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/dispatcher.test.js"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "cookie-parser": "^1.4.7",
+    "express": "^4.22.3"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  }
+}
