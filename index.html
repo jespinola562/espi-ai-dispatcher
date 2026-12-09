@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ESPI AI Dispatcher</title><link rel="stylesheet" href="/styles.css"></head>
+<body>
+<header class="top">
+  <div class="logo">ESPI FREIGHT<span>AI Dispatcher</span></div>
+  <nav>
+    <a href="#/loads" data-nav="loads">Loads</a>
+    <a href="#/leads" data-nav="leads">Interested</a>
+    <a href="#/carriers" data-nav="carriers">Carriers</a>
+    <a href="#/data" data-nav="data">Data</a>
+    <a href="#/settings" data-nav="settings">Rules</a>
+    <a href="#/activity" data-nav="activity">Activity</a>
+  </nav>
+  <div class="who"><span id="livecount" class="livecount"></span><button id="avail" class="avail" onclick="toggleAvail()" title="When off, interested carriers are told you'll call them back">…</button><span id="me"></span><form method="post" action="/logout" style="margin:0"><button class="sm" style="background:transparent;color:#cfe0f5;border-color:rgba(255,255,255,.25)">Sign out</button></form></div>
+</header>
+<div id="hotbar"></div>
+<main id="view"></main>
+<dialog id="dlg"></dialog>
+<script src="/app.js"></script>
+</body></html>
