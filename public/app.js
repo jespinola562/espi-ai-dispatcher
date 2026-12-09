@@ -5,6 +5,9 @@ const usd = n => (n === null || n === undefined || n === '' ? '—' : '$' + Numb
 const fmtD = d => (d ? new Date(d + (d.length === 10 ? 'T12:00:00' : '')).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '—');
 const fmtT = d => (d ? new Date(d).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '—');
 const fmtPhone = p => { const d = String(p || '').replace(/\D/g, '').slice(-10); return d.length === 10 ? `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : esc(p || ''); };
+const fmtHM = t => { if (!t) return ''; const [h, m] = t.split(':').map(Number); return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`; };
+const when = s => (s?.date ? fmtD(s.date) + (s.time ? ' · ' + fmtHM(s.time) + (s.timeEnd ? '–' + fmtHM(s.timeEnd) : '') : '') : '—');
+const mcCell = r => (!r?.mc_number ? '—' : `MC ${esc(r.mc_number)}${r.mc_match === false ? `<div class="flag bad" title="Sunnybrook has MC ${esc(r.mc_on_file)}">≠ file: ${esc(r.mc_on_file)}</div>` : r.mc_match ? ' <span class="pill ok">✓</span>' : ''}`);
 const place = s => (s ? [s.city, s.state].filter(Boolean).join(', ') || s.zip || '—' : '—');
 let CONFIG = {};
 
@@ -52,7 +55,7 @@ async function poll() {
   const ids = new Set(live.hot.map(h => h.callId));
   if (seenHot) for (const h of live.hot) if (!seenHot.has(h.callId)) announce(h);
   seenHot = ids;
-  $('#hotbar').innerHTML = live.hot.length ? `<div class="hotbar">${live.hot.slice(0, 3).map(h => `<a href="#/leads">🔥 <b>${esc(h.carrierName)}</b> · load ${esc(h.shipmentId)} · ${esc(h.outcome)}${h.response?.truck_location ? ' · truck in ' + esc(h.response.truck_location) : ''}${h.response?.truck_empty_now === 'yes' ? ' (empty now)' : ''}</a>`).join('')}${live.hot.length > 3 ? `<a href="#/leads">+${live.hot.length - 3} more</a>` : ''}</div>` : '';
+  $('#hotbar').innerHTML = live.hot.length ? `<div class="hotbar">${live.hot.slice(0, 3).map(h => `<a href="#/leads">🔥 <b>${esc(h.carrierName)}</b> · load ${esc(h.shipmentId)} · ${esc(h.outcome)}${h.response?.truck_location ? ' · truck in ' + esc(h.response.truck_location) : ''}${h.response?.truck_empty_now === 'yes' ? ' (empty now)' : ''}${h.response?.mc_number ? ' · MC ' + esc(h.response.mc_number) : ''}${h.response?.mc_match === false ? ' ⚠ MC mismatch' : ''}</a>`).join('')}${live.hot.length > 3 ? `<a href="#/leads">+${live.hot.length - 3} more</a>` : ''}</div>` : '';
   if (current === 'load' && L && (live.active.some(c => c.shipmentId === L.shipment.shipmentId) || live.running.includes(L.shipment.shipmentId))) refreshLoadQuiet();
 }
 function announce(h) {
@@ -86,7 +89,7 @@ async function viewLoads() {
       </div>
       ${list.rows.length ? `<table><thead><tr><th>Load #</th><th>Status</th><th>Pickup</th><th>Origin</th><th>Destination</th><th>Equip.</th><th class="num">Target</th><th>AI calls</th></tr></thead><tbody>
       ${list.rows.map(s => `<tr class="click" onclick="location.hash='#/load/${encodeURIComponent(s.shipmentId)}'">
-        <td><b>${esc(s.shipmentId)}</b></td><td>${esc(s.status || '—')}</td><td>${fmtD(s.origin?.date)}</td><td>${esc(place(s.origin))}</td><td>${esc(place(s.destination))}</td>
+        <td><b>${esc(s.shipmentId)}</b></td><td>${esc(s.status || '—')}</td><td>${when(s.origin)}</td><td>${esc(place(s.origin))}</td><td>${esc(place(s.destination))}</td>
         <td>${esc(s.equipment || '—')}</td><td class="num">${s.pricingOk ? usd(s.beginningBuyRate) : pill('No rate', 'bad')}</td>
         <td>${s.campaignStatus ? camp[s.campaignStatus] || pill(s.campaignStatus) : s.blocked ? pill('Blocked', 'warn') : pill('Ready', 'ok')}</td></tr>`).join('')}
       </tbody></table>` : `<div class="empty">No ${scope === 'open' ? 'open ' : ''}loads found.${scope === 'open' ? ' Switch to "All shipments" to see closed and test loads like 2386.' : ''}</div>`}
@@ -102,7 +105,8 @@ function addLoad() {
       <label>Load #<input id="m_id"></label><label>Equipment<select id="m_eq"><option>VAN</option><option>REEFER</option><option>BOX</option><option>FLATBED</option></select></label>
       <label>Origin city<input id="m_oc"></label><label>Origin state / zip<div class="row" style="gap:6px"><input id="m_os" placeholder="CA" style="width:70px"><input id="m_oz" placeholder="Zip"></div></label>
       <label>Destination city<input id="m_dc"></label><label>Destination state / zip<div class="row" style="gap:6px"><input id="m_ds" placeholder="CA" style="width:70px"><input id="m_dz" placeholder="Zip"></div></label>
-      <label>Pickup date<input id="m_pd" type="date"></label><label>Delivery date<input id="m_dd" type="date"></label>
+      <label>Pickup date<input id="m_pd" type="date"></label><label>Pickup time<input id="m_pt" type="time"></label>
+      <label>Delivery date<input id="m_dd" type="date"></label><label>Delivery time<input id="m_dt" type="time"></label>
       <label>Target rate (beginning buy)<input id="m_br" inputmode="decimal"></label><label>Max buy rate (internal only)<input id="m_mr" inputmode="decimal"></label>
       <label>Commodity<input id="m_co"></label><label>Weight (lb)<input id="m_w" inputmode="numeric"></label>
     </div>`, `<button class="primary" onclick="saveLoad()">Add load</button>`);
@@ -110,7 +114,7 @@ function addLoad() {
 async function saveLoad() {
   const v = id => $('#' + id).value.trim();
   try {
-    const r = await api('POST', '/api/shipments', { shipmentId: v('m_id'), equipment: v('m_eq'), trailerLength: 53, originCity: v('m_oc'), originState: v('m_os'), originZip: v('m_oz'), destCity: v('m_dc'), destState: v('m_ds'), destZip: v('m_dz'), pickupDate: v('m_pd'), deliveryDate: v('m_dd'), beginningBuyRate: v('m_br'), maxBuyRate: v('m_mr'), commodity: v('m_co'), weight: v('m_w'), status: 'Available' });
+    const r = await api('POST', '/api/shipments', { shipmentId: v('m_id'), equipment: v('m_eq'), trailerLength: 53, originCity: v('m_oc'), originState: v('m_os'), originZip: v('m_oz'), destCity: v('m_dc'), destState: v('m_ds'), destZip: v('m_dz'), pickupDate: v('m_pd'), pickupTime: v('m_pt'), deliveryDate: v('m_dd'), deliveryTime: v('m_dt'), beginningBuyRate: v('m_br'), maxBuyRate: v('m_mr'), commodity: v('m_co'), weight: v('m_w'), status: 'Available' });
     dlg.close(); location.hash = '#/load/' + encodeURIComponent(r.shipmentId);
   } catch (e) { toast(e.message, true); }
 }
@@ -152,7 +156,7 @@ function renderLoad(keepScroll) {
   $('#view').innerHTML = `
     <div class="small"><a href="#/loads">← Loads</a></div>
     <div class="row" style="margin:6px 0 16px"><div class="grow"><h1>Load ${esc(s.shipmentId)} · ${esc(place(s.origin))} → ${esc(place(s.destination))}</h1>
-      <div class="muted">${esc(s.trailerLength ? s.trailerLength + "' " : '')}${esc(s.equipment || 'equipment ?')} · pickup ${fmtD(s.origin?.date)} · status: ${esc(s.status || '—')}${s.overridden?.length ? ` · ${pill('corrected: ' + s.overridden.join(', '), 'warn')}` : ''}</div></div>
+      <div class="muted">${esc(s.trailerLength ? s.trailerLength + "' " : '')}${esc(s.equipment || 'equipment ?')} · pickup ${when(s.origin)} · status: ${esc(s.status || '—')}${s.overridden?.length ? ` · ${pill('corrected: ' + s.overridden.join(', '), 'warn')}` : ''}</div></div>
       <button onclick="editLoad()">Correct fields</button></div>
     ${!L.vapi.ok ? `<div class="banner warn">AI calling is not set up. Missing: ${esc(L.vapi.missing.join(', '))}.</div>` : ''}
     ${g.blocked ? `<div class="banner bad"><b>AI calling is blocked for this load.</b> You can still use "Test call to my phone".<ul>${g.blocks.map(b => `<li>${esc(b)}</li>`).join('')}</ul></div>` : ''}
@@ -161,8 +165,8 @@ function renderLoad(keepScroll) {
     ${campaignBar()}
     <div class="grid g3">
       <div class="card"><h2>What the AI tells carriers</h2><dl class="kv">
-        <dt>Pickup</dt><dd>${esc(place(s.origin))} · ${fmtD(s.origin?.date)}</dd>
-        <dt>Delivery</dt><dd>${esc(place(s.destination))} · ${fmtD(s.destination?.date)}</dd>
+        <dt>Pickup</dt><dd>${esc(place(s.origin))} · <b>${when(s.origin)}</b>${s.origin?.time ? '' : ' <span class="flag">no time on load</span>'}</dd>
+        <dt>Delivery</dt><dd>${esc(place(s.destination))} · ${when(s.destination)}</dd>
         <dt>Equipment</dt><dd>${esc(s.trailerLength ? s.trailerLength + "' " : '')}${esc(s.equipment || '—')}</dd>
         <dt>Commodity / wt</dt><dd>${esc(s.commodity || '—')} · ${s.weight ? Number(s.weight).toLocaleString() + ' lb' : '—'}</dd>
         <dt>Target rate</dt><dd><b>${usd(L.campaign?.targetRate ?? g.pricing.targetRate)}</b></dd></dl>
@@ -211,12 +215,13 @@ function renderTab() {
 }
 function callsTable(calls, { showLoad }) {
   if (!calls.length) return '<div class="empty">No calls yet</div>';
-  return `<table><thead><tr><th>When</th>${showLoad ? '<th>Load</th>' : ''}<th>Carrier</th><th>Result</th><th>Empty?</th><th>Truck at</th><th>Empty when</th><th>Make PU?</th><th class="num">Rate asked</th><th>Contact / notes</th><th></th></tr></thead><tbody>
+  return `<table><thead><tr><th>When</th>${showLoad ? '<th>Load</th>' : ''}<th>Carrier</th><th>Result</th><th>MC given</th><th>Empty?</th><th>Truck at</th><th>Empty when</th><th>Make PU?</th><th class="num">Rate asked</th><th>Contact / notes</th><th></th></tr></thead><tbody>
   ${calls.map(c => { const r = c.response || {}; return `<tr>
     <td class="small" style="white-space:nowrap">${fmtT(c.createdAt)}</td>
     ${showLoad ? `<td><a href="#/load/${encodeURIComponent(c.shipmentId)}">${esc(c.shipmentId)}</a></td>` : ''}
     <td><b>${esc(c.carrierName)}</b>${c.test ? ' ' + pill('test') : ''}<div class="small muted">${fmtPhone(c.phone)}</div></td>
     <td>${outcomePill(c)}${c.error ? `<div class="small" style="color:var(--bad)">${esc(c.error)}</div>` : ''}</td>
+    <td class="small">${mcCell(r)}</td>
     <td>${yn(r.truck_empty_now)}</td><td>${esc(r.truck_location || '—')}</td><td class="small">${esc(r.empty_time || '—')}</td><td>${yn(r.can_make_pickup)}</td>
     <td class="num">${r.requested_rate ? usd(r.requested_rate) : '—'}</td>
     <td class="small" style="max-width:240px">${esc(r.contact_name || '')}${r.callback_number ? ' · ' + fmtPhone(r.callback_number) : ''}${r.notes ? `<div class="muted">${esc(r.notes)}</div>` : ''}</td>
@@ -270,9 +275,11 @@ async function editLoad() {
       ${f('equipment', 'Equipment', o.equipment, s.equipmentRaw)}${f('status', 'Status', o.status, s.status)}
       ${f('beginningBuyRate', 'Target / beginning buy rate', o.beginningBuyRate, s.beginningBuyRate)}${f('maxBuyRate', 'Max buy rate', o.maxBuyRate, s.maxBuyRate)}
       ${f('ocity', 'Origin city', o.origin?.city, s.origin?.city)}${f('ostate', 'Origin state', o.origin?.state, s.origin?.state)}
-      ${f('odate', 'Pickup date (YYYY-MM-DD)', o.origin?.date, s.origin?.date)}${f('ozip', 'Origin zip', o.origin?.zip, s.origin?.zip)}
+      ${f('odate', 'Pickup date (YYYY-MM-DD)', o.origin?.date, s.origin?.date)}${f('otime', 'Pickup time (e.g. 8:00 AM)', o.origin?.time, s.origin?.time)}
+      ${f('ozip', 'Origin zip', o.origin?.zip, s.origin?.zip)}
       ${f('dcity', 'Destination city', o.destination?.city, s.destination?.city)}${f('dstate', 'Destination state', o.destination?.state, s.destination?.state)}
-      ${f('ddate', 'Delivery date (YYYY-MM-DD)', o.destination?.date, s.destination?.date)}${f('dzip', 'Destination zip', o.destination?.zip, s.destination?.zip)}
+      ${f('ddate', 'Delivery date (YYYY-MM-DD)', o.destination?.date, s.destination?.date)}${f('dtime', 'Delivery time', o.destination?.time, s.destination?.time)}
+      ${f('dzip', 'Destination zip', o.destination?.zip, s.destination?.zip)}
       ${f('commodity', 'Commodity', o.commodity, s.commodity)}${f('weight', 'Weight', o.weight, s.weight)}
     </div>
     <p class="small muted">Placeholders show the synced value. Leave a box empty to keep it.</p>
@@ -282,7 +289,7 @@ async function editLoad() {
 async function saveOverride(clear) {
   const v = id => (clear ? '' : $('#o_' + id).value.trim());
   const body = clear ? {} : { equipment: v('equipment'), status: v('status'), beginningBuyRate: v('beginningBuyRate'), maxBuyRate: v('maxBuyRate'), commodity: v('commodity'), weight: v('weight'),
-    origin: { city: v('ocity'), state: v('ostate'), zip: v('ozip'), date: v('odate') }, destination: { city: v('dcity'), state: v('dstate'), zip: v('dzip'), date: v('ddate') } };
+    origin: { city: v('ocity'), state: v('ostate'), zip: v('ozip'), date: v('odate'), time: v('otime') }, destination: { city: v('dcity'), state: v('dstate'), zip: v('dzip'), date: v('ddate'), time: v('dtime') } };
   for (const side of ['origin', 'destination']) if (body[side] && !Object.values(body[side]).some(Boolean)) delete body[side];
   try { await api('PUT', `/api/shipments/${L.shipment.shipmentId}/override`, body); dlg.close(); toast('Saved'); viewLoadKeep(); } catch (e) { toast(e.message, true); }
 }
@@ -296,11 +303,11 @@ async function viewLeads() {
   const other = rows.filter(r => !r.response?.interested);
   $('#view').innerHTML = `<div class="row"><div class="grow"><h1>Interested carriers</h1><div class="sub">Everything the AI collected before handing carriers to you. Mark each one so nothing falls through.</div></div>
     <select id="days" style="width:auto"><option value="1">Today</option><option value="7">7 days</option><option value="30">30 days</option></select></div>
-    <div class="card">${interested.length ? `<table><thead><tr><th>When</th><th>Load</th><th>Carrier</th><th>Result</th><th>Empty?</th><th>Truck at</th><th>Empty when</th><th>Make PU?</th><th class="num">Rate asked</th><th>Contact</th><th>Your follow-up</th></tr></thead><tbody>
+    <div class="card">${interested.length ? `<table><thead><tr><th>When</th><th>Load</th><th>Carrier</th><th>Result</th><th>MC given</th><th>Empty?</th><th>Truck at</th><th>Empty when</th><th>Make PU?</th><th class="num">Rate asked</th><th>Contact</th><th>Your follow-up</th></tr></thead><tbody>
       ${interested.map(c => { const r = c.response; return `<tr>
         <td class="small" style="white-space:nowrap">${fmtT(c.createdAt)}</td><td><a href="#/load/${encodeURIComponent(c.shipmentId)}">${esc(c.shipmentId)}</a></td>
         <td><b>${esc(c.carrierName)}</b><div class="small muted">${fmtPhone(r.callback_number || c.phone)}</div></td>
-        <td>${outcomePill(c)}</td><td>${yn(r.truck_empty_now)}</td><td>${esc(r.truck_location || '—')}</td><td class="small">${esc(r.empty_time || '—')}</td><td>${yn(r.can_make_pickup)}</td>
+        <td>${outcomePill(c)}</td><td class="small">${mcCell(r)}</td><td>${yn(r.truck_empty_now)}</td><td>${esc(r.truck_location || '—')}</td><td class="small">${esc(r.empty_time || '—')}</td><td>${yn(r.can_make_pickup)}</td>
         <td class="num">${r.requested_rate ? usd(r.requested_rate) : '—'}</td><td class="small">${esc(r.contact_name || '')}${r.notes ? `<div class="muted">${esc(r.notes)}</div>` : ''}</td>
         <td><select onchange="setLead('${c.callId}', this.value)" style="width:auto;font-size:12.5px"><option value="">— New —</option>${LEAD_STATUSES.map(s => `<option ${c.lead?.status === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>
           <button class="sm" onclick="showCall('${c.callId}')" style="margin-top:4px">Transcript</button></td></tr>`; }).join('')}</tbody></table>` : '<div class="empty">No interested carriers in this period.</div>'}</div>

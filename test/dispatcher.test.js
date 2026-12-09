@@ -75,6 +75,9 @@ test('wave of 3; script has target rate only, never the max, no addresses or cus
   assert.ok(!/1,?250/.test(json), 'MAX BUY RATE MUST NEVER BE SENT TO VAPI');
   assert.ok(!json.includes('6101 Peachtree') && !json.includes('Secret Customer') && !json.includes('Stater'), 'no street address / customer / receiver name');
   assert.ok(json.includes('AI assistant'), 'AI disclosure');
+  assert.match(wave[0].body.assistant.firstMessage, /December 10, at 8 AM/, 'pickup date and time in the pitch');
+  assert.match(wave[0].body.assistant.firstMessage, /\$1,100/, 'rate in the pitch');
+  assert.match(wave[0].body.assistant.model.messages[0].content, /MC number/);
   const a = wave[0].body.assistant;
   assert.equal(a.server.headers['x-vapi-secret'], 'whsec');
   const tr = a.model.tools.find(t => t.type === 'transferCall');
@@ -88,9 +91,9 @@ test('webhook secret is enforced', async () => {
 
 test('interested carrier -> TRANSFER; second interested at same time -> CALLBACK; info logged; stop after transfer', async () => {
   const hotel = callFor('HOTEL TRUCKING').id, alpha = callFor('ALPHA HAUL').id, kilo = callFor('KILO DRAYAGE').id;
-  const r1 = await toolCall(hotel, 'log_carrier_response', { interested: true, truck_empty_now: 'yes', truck_location: 'Pomona, CA', empty_time: 'now', can_make_pickup: 'yes', requested_rate: 1200, contact_name: 'Rosa' });
+  const r1 = await toolCall(hotel, 'log_carrier_response', { interested: true, truck_empty_now: 'yes', truck_location: 'Pomona, CA', empty_time: 'now', can_make_pickup: 'yes', requested_rate: 1200, contact_name: 'Rosa', mc_number: 'MC 100017' });
   assert.match(r1.body.results[0].result, /^TRANSFER/);
-  const r2 = await toolCall(alpha, 'log_carrier_response', JSON.stringify({ interested: true, truck_empty_now: 'no', truck_location: 'Fontana, CA', empty_time: '2pm' }));
+  const r2 = await toolCall(alpha, 'log_carrier_response', JSON.stringify({ interested: true, truck_empty_now: 'no', truck_location: 'Fontana, CA', empty_time: '2pm', mc_number: '999999' }));
   assert.match(r2.body.results[0].result, /^CALLBACK/, 'only one live transfer at a time');
   await hook({ type: 'status-update', call: { id: hotel }, status: 'forwarding' });
   await hook({ type: 'end-of-call-report', call: { id: hotel }, endedReason: 'assistant-forwarded-call', artifact: { transcript: 'AI: Hi... User: yes', recordingUrl: 'https://rec/1' } });
@@ -103,6 +106,9 @@ test('interested carrier -> TRANSFER; second interested at same time -> CALLBACK
   assert.equal(byName['HOTEL TRUCKING'].outcome, 'Transferred');
   assert.equal(byName['HOTEL TRUCKING'].response.truck_location, 'Pomona, CA');
   assert.equal(byName['ALPHA HAUL'].outcome, 'Interested: call back');
+  assert.equal(byName['HOTEL TRUCKING'].response.mc_match, true, 'MC matches profile');
+  assert.equal(byName['ALPHA HAUL'].response.mc_match, false, 'MC mismatch flagged');
+  assert.equal(byName['ALPHA HAUL'].response.mc_on_file, '100010');
   assert.equal(byName['KILO DRAYAGE'].outcome, 'Voicemail');
   const live = (await call('GET', '/api/live')).body;
   assert.deepEqual(live.hot.map(h => h.carrierName).sort(), ['ALPHA HAUL', 'HOTEL TRUCKING']);

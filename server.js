@@ -3,7 +3,7 @@ const cookieParser = require('cookie-parser');
 const crypto = require('crypto');
 const path = require('path');
 const store = require('./lib/store');
-const { normCarrier, normShipment, extractRecords, money, num, text, scrub, equipCode, date } = require('./lib/normalize');
+const { normCarrier, normShipment, extractRecords, money, num, text, scrub, equipCode, date, timeOnly } = require('./lib/normalize');
 const { loadGuards, inCallWindow, e164 } = require('./lib/calllist');
 const vapi = require('./lib/vapi');
 const campaign = require('./lib/campaign');
@@ -192,7 +192,7 @@ app.put('/api/shipments/:id/override', requireUser, (req, res) => {
   const allowed = ['status', 'equipment', 'trailerLength', 'weight', 'pieces', 'commodity', 'customerMiles', 'beginningBuyRate', 'maxBuyRate', 'customerName', 'origin', 'destination'];
   const o = {};
   for (const k of allowed) if (req.body[k] !== undefined && req.body[k] !== '') o[k] = req.body[k];
-  for (const side of ['origin', 'destination']) if (o[side]) { o[side] = { city: o[side].city, state: o[side].state, zip: o[side].zip, date: date(o[side].date) || undefined, name: o[side].name }; }
+  for (const side of ['origin', 'destination']) if (o[side]) { o[side] = { city: o[side].city, state: o[side].state, zip: o[side].zip, date: date(o[side].date) || undefined, time: timeOnly(o[side].time) || undefined, name: o[side].name }; }
   db().overrides[id] = o; store.save();
   store.audit(req.user, 'shipment fields corrected', { shipmentId: id, fields: Object.keys(o).join(', ') });
   res.json({ ok: true });
@@ -203,7 +203,7 @@ app.post('/api/shipments', requireUser, (req, res) => {
   if (!id) return res.status(400).json({ error: 'Shipment ID required' });
   if (allShipments().has(id)) return res.status(409).json({ error: 'Shipment already exists. Open it and correct fields instead.' });
   const s = normShipment({ shipmentId: id, status: b.status || 'manual', equipmentType: b.equipment, trailerLength: b.trailerLength, weight: b.weight, commodity: b.commodity, customerMiles: b.customerMiles, beginningBuyRate: b.beginningBuyRate, maxBuyRate: b.maxBuyRate,
-    stops: [{ stopType: 'Pickup', city: b.originCity, state: b.originState, zip: b.originZip, date: b.pickupDate }, { stopType: 'Delivery', city: b.destCity, state: b.destState, zip: b.destZip, date: b.deliveryDate }] });
+    stops: [{ stopType: 'Pickup', city: b.originCity, state: b.originState, zip: b.originZip, date: b.pickupDate, appointmentTime: b.pickupTime }, { stopType: 'Delivery', city: b.destCity, state: b.destState, zip: b.destZip, date: b.deliveryDate, appointmentTime: b.deliveryTime }] });
   db().manualShipments[id] = s; store.save();
   store.audit(req.user, 'manual shipment added', { shipmentId: id });
   res.json({ ok: true, shipmentId: id });

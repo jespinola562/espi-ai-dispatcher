@@ -61,7 +61,7 @@ const history = [
   ...hist(22, 'Completed', 3, COM, SB),           // MIKE: no phone -> skipped
   ship2386,
 ];
-const openLoad = { shipmentId: 2401, shipmentDetails: { status: 'Available', weight: 30000, commodity: 'paper goods', customerMiles: 60, beginningBuyRate: 1100, maxBuyRate: 1250, customerName: 'Secret Customer Inc' }, shipmentRequirements: { equipmentType: 'Van', trailerLength: 53 }, stops: stops('2026-12-10', '2026-12-11') };
+const openLoad = { shipmentId: 2401, shipmentDetails: { status: 'Available', weight: 30000, commodity: 'paper goods', customerMiles: 60, beginningBuyRate: 1100, maxBuyRate: 1250, customerName: 'Secret Customer Inc' }, shipmentRequirements: { equipmentType: 'Van', trailerLength: 53 }, stops: stops('2026-12-10T08:00:00', '2026-12-11T14:00:00') };
 history.push(openLoad);
 const noPrice = { shipmentId: 2402, shipmentDetails: { status: 'Available', beginningBuyRate: 0, maxBuyRate: null }, shipmentRequirements: { equipmentType: 'VAN' }, stops: stops('2026-12-12', '2026-12-12') };
 history.push(noPrice);
